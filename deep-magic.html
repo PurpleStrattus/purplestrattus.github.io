@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "ayu";
             const default_dark_theme = "ayu";
-            window.path_to_searchindex_js = "searchindex-b7ce6a7d.js";
+            window.path_to_searchindex_js = "searchindex-7766fba7.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-6c82515e.js"></script>
+        <script src="toc-137c8c62.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,6 +177,13 @@
                         <h1 id="ctf-writeup-deep-magic"><a class="header" href="#ctf-writeup-deep-magic">CTF Writeup: Deep-Magic</a></h1>
 <p>A writeup for the CTF titled deep-magic.
 Originally published in CyberStakes 2017</p>
+<p>Some changes have been made to the format:</p>
+<ul>
+<li>Dynamic Analysis will now be a subfield under any given section.</li>
+<li>Due to my approach to learning for these CTFs changing, I will include
+where I got my background to be able to do this CTF from.</li>
+</ul>
+<h1 id="restarting-challenge-after-learning-more-ignore-below"><a class="header" href="#restarting-challenge-after-learning-more-ignore-below"><strong>Restarting Challenge After Learning More (IGNORE BELOW)</strong></a></h1>
 <hr>
 <h2 id="table-of-contents"><a class="header" href="#table-of-contents">Table of Contents</a></h2>
 <ul>
@@ -185,12 +192,13 @@ Originally published in CyberStakes 2017</p>
 <li><a href="#initial-reconnaissance">Initial Reconnaissance</a></li>
 <li><a href="#static-analysis">Static Analysis</a></li>
 <li><a href="#findings">Findings</a></li>
-<li><a href="#dynamic-analysis">Dynamic Analysis</a></li>
 <li><a href="#exploitation">Exploitation</a></li>
 <li><a href="#conclusion">Conclusion</a></li>
 </ul>
 <hr>
 <h2 id="overview"><a class="header" href="#overview">Overview</a></h2>
+<p>What this is/premise, Whats provided with it</p>
+<h4 id="background"><a class="header" href="#background">Background</a></h4>
 <h2 id="security-considerations"><a class="header" href="#security-considerations">Security Considerations</a></h2>
 <h4 id="checksec"><a class="header" href="#checksec">Checksec</a></h4>
 <p>Below are the results from running Checksec on the binary:
@@ -199,15 +207,37 @@ Originally published in CyberStakes 2017</p>
 <p><label class="checkbox-label"><input class="checkbox-img" type="checkbox"><img src="img_11.png" alt="img_11.png"><span class="img-wrapper"><img src="img_11.png" alt="img_11.png"></span></label></p>
 <hr>
 <h2 id="initial-reconnaissance"><a class="header" href="#initial-reconnaissance">Initial Reconnaissance</a></h2>
-<p><label class="checkbox-label"><input class="checkbox-img" type="checkbox"><img src="img_12.png" alt="img_12.png"><span class="img-wrapper"><img src="img_12.png" alt="img_12.png"></span></label></p>
+<ul>
+<li>The program presents you with a menu which will allow you to select a shell-coding
+difficulty. Each different level has different restrictions for your shellcode to pass.
+<br> <br>
+<ul>
+<li><label class="checkbox-label"><input class="checkbox-img" type="checkbox"><img src="img_12.png" alt="img_12.png"><span class="img-wrapper"><img src="img_12.png" alt="img_12.png"></span></label></li>
+</ul>
+</li>
+<li>Analyzing the provided C file should prove fruitful on how to pass the filters.</li>
+</ul>
 <hr>
 <h2 id="static-analysis"><a class="header" href="#static-analysis">Static Analysis</a></h2>
+<p>For this analysis I looked over the provided C source code.</p>
 <h4 id="points-of-interest"><a class="header" href="#points-of-interest">Points of Interest</a></h4>
+<ul>
+<li>The program presents six options: 5 being shell-coding challenge levels, and the 6th being an exit function.</li>
+<li>Each level will take a pointer to a large (pagesize) shell-code buffer and a hardcoded length of 50.
+Thus limiting our shell-code to 50 bytes.</li>
+<li><code>Level 4</code> is different from the other levels in that it sets <code>10</code> of our shellcode bytes at
+a specific location to <code>0</code>. All the other levels are just looking for specific forbidden hex values.</li>
+</ul>
 <h4 id="thoughts"><a class="header" href="#thoughts">Thoughts</a></h4>
+<ul>
+<li>I assume that the program expects the shell coding format to be in <code>\x00\x00\x00\x00</code>
+given how the filter function seems to work. Additionally, the <code>read(0, code, len);</code> would read
+each escaped hex value as a single byte.</li>
+</ul>
 <hr>
 <h2 id="findings"><a class="header" href="#findings">Findings</a></h2>
 <ul>
-<li>A solution that works for all levels must be <code>50</code> or less bytes, and cannot contain any hex from:
+<li>A solution that works for all levels must be <code>50</code> or fewer bytes, and cannot contain any hex from:
 <code>\x00\x3b\x90\x50\x73\x0f\x05</code>.</li>
 <li>Additionally, a master solution would need to survive the following loop.
 <pre><code class="language-C">for (int i = 0; i &lt; 10; i++) {
@@ -249,7 +279,7 @@ by using <code>XOR</code> to set a register to <code>0</code>.</li>
 <li><code>CMP r16, r/m16</code>, <code>CMP r32, r/m32</code>, <code>CMP r64, r/m64</code></li>
 <li>We will have to use different registers when using CMP and may need to use <code>sub</code> or <code>xor</code> and zero
 flag tests as alternatives.
-rely on other comparison oriented instructions more often.</li>
+We may need to rely on other comparison oriented instructions more often.</li>
 </ul>
 </li>
 <li><code>x90</code> corresponds to the regular <code>NOP</code> instruction. This means that we cannot use any NOPs
@@ -307,21 +337,50 @@ dynamically to see what our shellcode lookslike in memory after the zero loop ru
 <br>
 <ul>
 <li>The next thing I needed to figure out was what method of getting a reverse TCP shell would
-utilize the least amount of bytes.</li>
+utilize the least amount of bytes. (Note: I decided to abandon pursuing a master-solution right away
+, instead, I will attempt three shellcode solutions that will cover all five levels.)
+<ul>
+<li>My initial thought of needing a reverse TCP shell was more from the lense of actual target machines.
+However, as long as I can just get bash to execute from the program, I can potentially save
+a lot of bytes while still getting a shell. So, my initial experimentation will be just getting
+<code>/bin/bash</code> to execute. Further notes will continue on this premise.</li>
+<li>So, I would need to write assembly that would just call <code>execve</code> on <code>/bin/bash</code> as a test case before
+omitting bytes to pass the filters of later levels.</li>
+</ul>
+</li>
 </ul>
 <br>
 <h4 id="thoughts-1"><a class="header" href="#thoughts-1">Thoughts</a></h4>
 <ul>
 <li>Instead of one master solution, it may be easier to just use different shellcodes for some levels,
-specifically the one that sets 10 bytes to 0.</li>
+specifically the one that sets 10 bytes to 0. After further thoughts, this is the path I will go down.</li>
 </ul>
-<h2 id="dynamic-analysis"><a class="header" href="#dynamic-analysis">Dynamic Analysis</a></h2>
 <hr>
 <h2 id="exploitation"><a class="header" href="#exploitation">Exploitation</a></h2>
-<h4 id="solve-script-breakdown"><a class="header" href="#solve-script-breakdown">Solve Script Breakdown</a></h4>
+<h4 id="shellcode-breakdown-levels-1-3"><a class="header" href="#shellcode-breakdown-levels-1-3">Shellcode Breakdown (Levels 1-3)</a></h4>
 <br>
 <br>
-<h4 id="solve-script"><a class="header" href="#solve-script">Solve Script</a></h4>
+<h4 id="shellcode-breakdown-level-4"><a class="header" href="#shellcode-breakdown-level-4">Shellcode Breakdown (Level 4)</a></h4>
+<br>
+<br>
+<h4 id="shellcode-breakdown-level-5"><a class="header" href="#shellcode-breakdown-level-5">Shellcode Breakdown (Level 5)</a></h4>
+<br>
+<br>
+<h4 id="shellcode-levels-1-3"><a class="header" href="#shellcode-levels-1-3">Shellcode (Levels 1-3)</a></h4>
+<ul>
+<li>
+<pre><code class="language-python">
+</code></pre>
+</li>
+</ul>
+<h4 id="shellcode-level-4"><a class="header" href="#shellcode-level-4">Shellcode (Level 4)</a></h4>
+<ul>
+<li>
+<pre><code class="language-python">
+</code></pre>
+</li>
+</ul>
+<h4 id="shellcode-level-5"><a class="header" href="#shellcode-level-5">Shellcode (Level 5)</a></h4>
 <ul>
 <li>
 <pre><code class="language-python">
@@ -345,7 +404,7 @@ specifically the one that sets 10 bytes to 0.</li>
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="chapter_1.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="shellcoding.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -359,7 +418,7 @@ specifically the one that sets 10 bytes to 0.</li>
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="chapter_1.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="shellcoding.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>
